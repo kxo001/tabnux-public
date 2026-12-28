@@ -56,5 +56,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "native-$GITHUB_RUN_NUMBER" TabnuxNative.apk --prerelease \
-            --title "Tabnux Native $GITHUB_RUN_NUMBER" --notes "1.8: พื้นที่และคลาวด์"
+          gh release create "native-$GITHUB_RUN_NUMBER" TabnuxNative.apk \
+            --title "Tabnux 1.8" --notes "ติดตั้ง APK ไฟล์เดียว ต้องมีที่ว่างอย่างน้อย 4 GB"
