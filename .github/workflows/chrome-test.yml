@@ -1,0 +1,29 @@
+name: Test Chrome on ARM64 Wine
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: เปิด Chrome ใน Wine
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          url=$(gh api repos/AndreRH/hangover/releases/latest --jq '.assets[].browser_download_url | select(test("debian13_trixie.*arm64\\.tar$"))' | head -n1)
+          mkdir hg out; curl -fsSL "$url" -o hg.tar; tar -xf hg.tar -C hg
+          curl -fsSL https://github.com/mstorsjo/llvm-mingw/releases/download/20250319/llvm-mingw-20250319-ucrt-ubuntu-20.04-aarch64.tar.xz -o mingw.tar.xz
+          mkdir mingw bin; tar -xf mingw.tar.xz -C mingw --strip-components=1
+          CC="mingw/bin/aarch64-w64-mingw32-clang -O2 -s -mwindows -Wall"
+          $CC native/native-src/tabtype.c -o bin/tabtype.exe -lole32 -lshell32 -luuid -luser32
+          $CC -municode native/native-src/tabdesk.c -o bin/tabdesk.exe -lole32 -lshell32 -lshlwapi -luuid -luser32 -lgdi32
+          mingw/bin/aarch64-w64-mingw32-clang -O2 -s native/native-src/beep.c -o bin/beep.exe -lwinmm
+          mingw/bin/aarch64-w64-mingw32-clang -O2 -s -mwindows native/native-src/winlist.c -o bin/winlist.exe -luser32
+          docker run --rm --cap-add SYS_PTRACE --security-opt seccomp=unconfined -v "$PWD/bin:/bin-win:ro" -v "$PWD/hg:/hg:ro" -v "$PWD/native/native-src:/src:ro" -v "$PWD/out:/out" debian:trixie-slim bash /src/chrome-test.sh
+      - name: เก็บผล
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sudo chmod -R a+r out; gh release create "chrome-test-$GITHUB_RUN_NUMBER" out/* --prerelease --title "Chrome test $GITHUB_RUN_NUMBER"

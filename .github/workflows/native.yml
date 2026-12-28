@@ -1,0 +1,60 @@
+name: Build Tabnux Native APK
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  ANDROID_USER_HOME: /home/runner/.android
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: เคลียร์พื้นที่ดิสก์ของเครื่องบิลด์
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo docker image prune -af >/dev/null
+          df -h / "$RUNNER_TEMP"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: ทดสอบวิธีแตก Chrome กับไฟล์จริง
+        run: |
+          sudo apt-get install -y -q 7zip >/dev/null
+          curl -fsSL https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise_arm64.msi -o /tmp/chrome.msi
+          Z="$(command -v 7zz || command -v 7z)" sh native/native-src/unchrome.sh /tmp/chrome.msi /tmp/Chrome
+          file /tmp/Chrome/chrome.exe
+          file /tmp/Chrome/chrome.exe | grep -iE "aarch64|arm64"
+          ls /tmp/Chrome; du -sh /tmp/Chrome; rm -rf /tmp/chrome.msi /tmp/Chrome
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+      - name: เตรียม proot, Debian และ Wine
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash native/native-src/pack-assets.sh
+      - name: เก็บกุญแจลงนามไว้ใช้ซ้ำ
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: tabnux-debug-keystore
+      - name: ตรวจลิงก์ดาวน์โหลด Chrome ที่แอปใช้
+        run: curl -fsSIL https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise_arm64.msi | grep -iE "^(HTTP|content-length)"
+      - name: สร้าง APK
+        run: |
+          cd native
+          gradle assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/TabnuxNative.apk"
+      - name: เผยแพร่เป็น Release ใน repo นี้
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "native-$GITHUB_RUN_NUMBER" TabnuxNative.apk --prerelease \
+            --title "Tabnux Native $GITHUB_RUN_NUMBER" --notes "1.8: พื้นที่และคลาวด์"

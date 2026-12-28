@@ -1,0 +1,16 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.tabnux.app'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.tabnux.app'
+        minSdk 26
+        // ต้องเป็น 28 เพื่อให้รันโปรแกรมจากโฟลเดอร์ข้อมูลของแอปได้ (Android 10+)
+        targetSdk 28
+        versionCode 18
+        versionName '1.8'
+    }
+    androidResources { noCompress 'bin' }
+    lint { checkReleaseBuilds false; abortOnError false }
+}
